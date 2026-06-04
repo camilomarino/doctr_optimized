@@ -7,6 +7,7 @@
 import cv2
 import numpy as np
 
+from doctr.utils.multithreading import multithread_exec
 from doctr.utils.repr import NestedObject
 
 __all__ = ["DetectionPostProcessor"]
@@ -89,7 +90,12 @@ class DetectionPostProcessor(NestedObject):
             for bmap in (proba_map >= self.bin_thresh).astype(np.uint8)
         ]
 
-        return [
-            [self.bitmap_to_boxes(pmaps[..., idx], bmaps[idx]) for idx in range(proba_map.shape[-1])]
-            for pmaps, bmaps in zip(proba_map, bin_map)
-        ]
+        def _process_sample(sample: tuple[np.ndarray, list[np.ndarray]]) -> list[np.ndarray]:
+            pmaps, bmaps = sample
+            return [self.bitmap_to_boxes(pmaps[..., idx], bmaps[idx]) for idx in range(proba_map.shape[-1])]
+
+        samples = list(zip(proba_map, bin_map))
+        if len(samples) >= 4:
+            return list(multithread_exec(_process_sample, samples))
+
+        return [_process_sample(sample) for sample in samples]

@@ -59,3 +59,22 @@ def test_preprocessor(batch_size, output_size, input_tensor, expected_batches, e
     # mask sanity: should contain both 0 and 1 somewhere (padding depends on Resize logic)
     assert all(torch.is_tensor(m) for m in masks)
     assert len(repr(processor).split("\n")) == 4
+
+
+def test_preprocessor_opencv_backend():
+    with pytest.raises(ValueError):
+        PreProcessor((32, 128), 2, backend="invalid")
+
+    processor = PreProcessor((32, 128), 2, backend="opencv", preserve_aspect_ratio=True)
+
+    out = processor([np.full((32, 128, 3), 255, dtype=np.uint8)] * 3)
+    assert isinstance(out, list) and len(out) == 2
+    assert all(isinstance(batch, torch.Tensor) for batch in out)
+    assert all(batch.dtype == torch.float32 for batch in out)
+    assert all(batch.shape[-2:] == (32, 128) for batch in out)
+    assert all(torch.all(batch == 0.5) for batch in out)
+
+    out_4d = processor(np.full((3, 64, 64, 3), 255, dtype=np.uint8))
+    assert isinstance(out_4d, list) and len(out_4d) == 2
+    assert all(batch.shape[-2:] == (32, 128) for batch in out_4d)
+    assert all(torch.all(batch == 0.5) for batch in out_4d)

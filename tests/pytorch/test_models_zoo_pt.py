@@ -371,6 +371,28 @@ def _test_kiepredictor(predictor):
         _ = predictor([input_page])
 
 
+def test_ocr_predictor_preprocessor_backend():
+    predictor = models.ocr_predictor(
+        "db_mobilenet_v3_large",
+        "crnn_mobilenet_v3_small",
+        pretrained=False,
+        pretrained_backbone=False,
+    )
+
+    assert predictor.det_predictor.pre_processor.backend == "opencv"
+    assert predictor.reco_predictor.pre_processor.backend == "opencv"
+
+    predictor = models.ocr_predictor(
+        "db_mobilenet_v3_large",
+        "crnn_mobilenet_v3_small",
+        pretrained=False,
+        pretrained_backbone=False,
+        preprocessor_backend="torch",
+    )
+    assert predictor.det_predictor.pre_processor.backend == "torch"
+    assert predictor.reco_predictor.pre_processor.backend == "torch"
+
+
 @pytest.mark.parametrize(
     "det_arch, reco_arch",
     [

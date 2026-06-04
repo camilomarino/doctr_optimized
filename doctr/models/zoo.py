@@ -26,6 +26,7 @@ def _predictor(
     detect_orientation: bool = False,
     straighten_pages: bool = False,
     detect_language: bool = False,
+    preprocessor_backend: str = "opencv",
     **kwargs,
 ) -> OCRPredictor:
     # Detection
@@ -37,6 +38,7 @@ def _predictor(
         assume_straight_pages=assume_straight_pages,
         preserve_aspect_ratio=preserve_aspect_ratio,
         symmetric_pad=symmetric_pad,
+        backend=preprocessor_backend,
     )
 
     # Recognition
@@ -45,6 +47,7 @@ def _predictor(
         pretrained=pretrained,
         pretrained_backbone=pretrained_backbone,
         batch_size=reco_bs,
+        backend=preprocessor_backend,
     )
 
     return OCRPredictor(
@@ -72,6 +75,7 @@ def ocr_predictor(
     detect_orientation: bool = False,
     straighten_pages: bool = False,
     detect_language: bool = False,
+    preprocessor_backend: str = "opencv",
     **kwargs: Any,
 ) -> OCRPredictor:
     """End-to-end OCR architecture using one model for localization, and another for text recognition.
@@ -104,6 +108,7 @@ def ocr_predictor(
             Doing so will improve performances for documents with page-uniform rotations.
         detect_language: if True, the language prediction will be added to the predictions for each
             page. Doing so will slightly deteriorate the overall latency.
+        preprocessor_backend: backend used by detection and recognition preprocessors, either "opencv" or "torch".
         kwargs: keyword args of `OCRPredictor`
 
     Returns:
@@ -121,6 +126,7 @@ def ocr_predictor(
         detect_orientation=detect_orientation,
         straighten_pages=straighten_pages,
         detect_language=detect_language,
+        preprocessor_backend=preprocessor_backend,
         **kwargs,
     )
 
@@ -138,6 +144,7 @@ def _kie_predictor(
     detect_orientation: bool = False,
     straighten_pages: bool = False,
     detect_language: bool = False,
+    preprocessor_backend: str = "opencv",
     **kwargs,
 ) -> KIEPredictor:
     # Detection
@@ -149,6 +156,7 @@ def _kie_predictor(
         assume_straight_pages=assume_straight_pages,
         preserve_aspect_ratio=preserve_aspect_ratio,
         symmetric_pad=symmetric_pad,
+        backend=preprocessor_backend,
     )
 
     # Recognition
@@ -157,6 +165,7 @@ def _kie_predictor(
         pretrained=pretrained,
         pretrained_backbone=pretrained_backbone,
         batch_size=reco_bs,
+        backend=preprocessor_backend,
     )
 
     return KIEPredictor(
@@ -184,6 +193,7 @@ def kie_predictor(
     detect_orientation: bool = False,
     straighten_pages: bool = False,
     detect_language: bool = False,
+    preprocessor_backend: str = "opencv",
     **kwargs: Any,
 ) -> KIEPredictor:
     """End-to-end KIE architecture using one model for localization, and another for text recognition.
@@ -233,5 +243,6 @@ def kie_predictor(
         detect_orientation=detect_orientation,
         straighten_pages=straighten_pages,
         detect_language=detect_language,
+        preprocessor_backend=preprocessor_backend,
         **kwargs,
     )

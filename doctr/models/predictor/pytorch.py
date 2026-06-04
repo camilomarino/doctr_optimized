@@ -77,15 +77,25 @@ class OCRPredictor(nn.Module, _OCRPredictor):
 
         origin_page_shapes = [page.shape[:2] for page in pages]
 
-        # Localize text elements
-        loc_preds, out_maps = self.det_predictor(pages, return_maps=True, **kwargs)
+        needs_seg_maps = self.detect_orientation or self.straighten_pages
 
-        # Detect document rotation and rotate pages
-        seg_maps = [
-            np.where(out_map > getattr(self.det_predictor.model.postprocessor, "bin_thresh"), 255, 0).astype(np.uint8)
-            for out_map in out_maps
-        ]
+        # Localize text elements
+        if needs_seg_maps:
+            loc_preds, out_maps = self.det_predictor(pages, return_maps=True, **kwargs)
+            # Detect document rotation and rotate pages
+            seg_maps = [
+                np.where(out_map > getattr(self.det_predictor.model.postprocessor, "bin_thresh"), 255, 0).astype(
+                    np.uint8
+                )
+                for out_map in out_maps
+            ]
+        else:
+            loc_preds = self.det_predictor(pages, **kwargs)
+            seg_maps = None
+
         if self.detect_orientation:
+            if seg_maps is None:
+                raise AssertionError("segmentation maps are required to detect orientation")
             general_pages_orientations, origin_pages_orientations = self._get_orientations(pages, seg_maps)
             orientations = [
                 {"value": orientation_page, "confidence": None} for orientation_page in origin_pages_orientations
@@ -95,6 +105,8 @@ class OCRPredictor(nn.Module, _OCRPredictor):
             general_pages_orientations = None
             origin_pages_orientations = None
         if self.straighten_pages:
+            if seg_maps is None:
+                raise AssertionError("segmentation maps are required to straighten pages")
             pages = self._straighten_pages(pages, seg_maps, general_pages_orientations, origin_pages_orientations)
             # update page shapes after straightening
             origin_page_shapes = [page.shape[:2] for page in pages]

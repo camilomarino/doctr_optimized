@@ -40,6 +40,26 @@ class DBPostProcessor(DetectionPostProcessor):
         super().__init__(box_thresh, bin_thresh, assume_straight_pages)
         self.unclip_ratio = 1.5
 
+    @staticmethod
+    def _clipper_round(value: float) -> int:
+        return int(value + 0.5) if value >= 0 else int(value - 0.5)
+
+    @classmethod
+    def _straight_box_to_expanded_box(
+        cls,
+        x: int,
+        y: int,
+        w: int,
+        h: int,
+        unclip_ratio: float,
+    ) -> tuple[int, int, int, int]:
+        distance = w * h * unclip_ratio / (2 * (w + h))
+        xmin = cls._clipper_round(x - distance)
+        ymin = cls._clipper_round(y - distance)
+        xmax = cls._clipper_round(x + w + distance)
+        ymax = cls._clipper_round(y + h + distance)
+        return xmin, ymin, xmax - xmin + 1, ymax - ymin + 1
+
     def polygon_to_box(
         self,
         points: np.ndarray,
@@ -109,13 +129,15 @@ class DBPostProcessor(DetectionPostProcessor):
         contours, _ = cv2.findContours(bitmap.astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
         for contour in contours:
             # Check whether smallest enclosing bounding box is not too small
-            if np.any(contour[:, 0].max(axis=0) - contour[:, 0].min(axis=0) < min_size_box):
+            if self.assume_straight_pages:
+                x, y, w, h = cv2.boundingRect(contour)
+                if w <= min_size_box or h <= min_size_box:
+                    continue
+            elif np.any(contour[:, 0].max(axis=0) - contour[:, 0].min(axis=0) < min_size_box):
                 continue
             # Compute objectness
             if self.assume_straight_pages:
-                x, y, w, h = cv2.boundingRect(contour)
-                points: np.ndarray = np.array([[x, y], [x, y + h], [x + w, y + h], [x + w, y]])
-                score = self.box_score(pred, points, assume_straight_pages=True)
+                score = pred[y : min(y + h + 1, height), x : min(x + w + 1, width)].mean()
             else:
                 score = self.box_score(pred, contour, assume_straight_pages=False)
 
@@ -123,7 +145,7 @@ class DBPostProcessor(DetectionPostProcessor):
                 continue
 
             if self.assume_straight_pages:
-                _box = self.polygon_to_box(points)
+                _box = self._straight_box_to_expanded_box(x, y, w, h, self.unclip_ratio)
             else:
                 _box = self.polygon_to_box(np.squeeze(contour))
 

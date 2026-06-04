@@ -70,12 +70,13 @@ class CTCPostProcessor(RecognitionPostProcessor):
             A list of tuples: (word, confidence)
         """
         # Gather the most confident characters, and assign the smallest conf among those to the sequence prob
-        probs = F.softmax(logits, dim=-1).max(dim=-1).values.min(dim=1).values
+        max_logits, best_idxs = torch.max(logits, dim=-1)
+        probs = torch.exp(max_logits - torch.logsumexp(logits, dim=-1)).min(dim=1).values
+        best_idxs = best_idxs.detach().cpu().numpy()
 
         # collapse best path (using itertools.groupby), map to chars, join char list to string
         words = [
-            decode_sequence([k for k, _ in groupby(seq.tolist()) if k != blank], vocab)
-            for seq in torch.argmax(logits, dim=-1)
+            decode_sequence([int(k) for k, _ in groupby(seq.tolist()) if k != blank], vocab) for seq in best_idxs
         ]
 
         return list(zip(words, probs.tolist()))
